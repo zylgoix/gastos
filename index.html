@@ -236,12 +236,18 @@ function errText(e){
 function setAll(a){all=a;store.set("gastos",all);render()}
 async function put(id,data){await api({accion:"guardar",gasto:{id,...data}});setAll(all.filter(g=>g.id!==id).concat({id,...data}))}
 async function remove(id){await api({accion:"eliminar",id});setAll(all.filter(g=>g.id!==id))}
+// La planilla puede devolver la fecha como texto largo ("Fri Dec 11 2026 …"): se normaliza a AAAA-MM-DD
+function fixFecha(g){
+  let f=String(g.fecha||"");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){const d=new Date(f.replace(/\s*\(.*\)\s*$/,""));if(isNaN(d))return null;f=ymd(d)}
+  return {...g,fecha:f,mes:f.slice(0,7),cuotas:Number(g.cuotas)||1};
+}
 let loading=false,lastLoad=0;
 async function load(){
   if(loading)return;loading=true;lastLoad=Date.now();
   if(!all.length)all=store.get("gastos",[]);render();
   const s=$("sync");s.hidden=false;s.textContent="Actualizando desde tu Google Sheet…";
-  try{const j=await api({accion:"listar"});setAll(j.items);s.hidden=true}
+  try{const j=await api({accion:"listar"});setAll(j.items.map(fixFecha).filter(Boolean));s.hidden=true}
   catch(e){s.textContent=e?.code==="clave"?"Clave incorrecta: revísala en Conexión.":"Sin conexión: mostrando lo último guardado en el teléfono. Se actualizará al volver la señal."}
   loading=false;
 }
