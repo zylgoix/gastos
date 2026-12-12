@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra rápido; los gastos siempre se leen desde Google Sheets.
-const CACHE = "libreta-gastos-v2";
+const CACHE = "libreta-gastos-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", e => {

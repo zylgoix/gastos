@@ -162,7 +162,7 @@ input.f,select.f{font-size:16px;color:var(--ink);background:var(--field);border:
 </style>
 <section aria-labelledby="t-mov">
   <div class="lhead"><span class="lbl" id="t-mov">Movimientos</span>
-    <div class="tools"><button class="link" id="clearf" hidden>Todas las categorías</button><button class="link" id="copy">Copiar mes para planilla</button></div></div>
+    <div class="tools"><button class="link" id="clearf" hidden>Todas las categorías</button><button class="link" id="refresh">Actualizar</button><button class="link" id="copy">Copiar mes para planilla</button></div></div>
   <input class="f" id="q" type="search" placeholder="Buscar por detalle" aria-label="Buscar movimientos">
   <div id="list"><p class="empty">Cargando…</p></div>
 </section>
@@ -236,12 +236,18 @@ function errText(e){
 function setAll(a){all=a;store.set("gastos",all);render()}
 async function put(id,data){await api({accion:"guardar",gasto:{id,...data}});setAll(all.filter(g=>g.id!==id).concat({id,...data}))}
 async function remove(id){await api({accion:"eliminar",id});setAll(all.filter(g=>g.id!==id))}
+let loading=false,lastLoad=0;
 async function load(){
-  all=store.get("gastos",[]);render();
+  if(loading)return;loading=true;lastLoad=Date.now();
+  if(!all.length)all=store.get("gastos",[]);render();
   const s=$("sync");s.hidden=false;s.textContent="Actualizando desde tu Google Sheet…";
   try{const j=await api({accion:"listar"});setAll(j.items);s.hidden=true}
-  catch(e){s.textContent=e?.code==="clave"?"Clave incorrecta: revísala en Conexión.":"Sin conexión: mostrando lo último guardado en el teléfono."}
+  catch(e){s.textContent=e?.code==="clave"?"Clave incorrecta: revísala en Conexión.":"Sin conexión: mostrando lo último guardado en el teléfono. Se actualizará al volver la señal."}
+  loading=false;
 }
+// Vuelve a leer la planilla al regresar a la app y al recuperar la señal
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&cfg&&!editId&&Date.now()-lastLoad>3000)load()});
+window.addEventListener("online",()=>{if(cfg)load()});
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const strip=g=>{const{id,...d}=g;return d};
 
@@ -350,6 +356,7 @@ $("copy").onclick=async()=>{
   catch{say("Tu navegador no permitió copiar. Inténtalo desde otro navegador.",true)}
 };
 
+$("refresh").onclick=()=>{lastLoad=0;load()};
 // Conexión
 function showCfg(first){$("cfg").hidden=false;$("main").hidden=!!first;$("openCfg").hidden=true;$("cfgCancel").hidden=!!first;$("cfgUrl").value=cfg?.url||"";$("cfgClave").value=cfg?.clave||"";$("cfgMsg").textContent=""}
 function hideCfg(){$("cfg").hidden=true;$("main").hidden=false;$("openCfg").hidden=false}
